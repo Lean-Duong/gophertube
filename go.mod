@@ -7,8 +7,12 @@ require (
 	github.com/charmbracelet/lipgloss v1.1.0
 	github.com/urfave/cli-altsrc/v3 v3.1.0
 	github.com/urfave/cli/v3 v3.10.1
+	github.com/mattn/go-sixel v0.0.14
 )
 
+	github.com/vyrx-dev/tarang v0.0.0-20261203171139-e08f818b17f4
+	golang.org/x/image v0.49.0
+	golang.org/x/sys v0.51.0
 require (
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
 	github.com/charmbracelet/colorprofile v0.4.1 // indirect
@@ -24,5 +28,7 @@ require (
 	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
-	golang.org/x/sys v0.38.0 // indirect
+	golang.org/x/term v0.38.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )
+	github.com/soniakeys/quant v1.0.0 // indirect
