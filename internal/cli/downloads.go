@@ -2,6 +2,8 @@ package cli
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,21 +15,27 @@ var mediaExts = map[string]bool{
 }
 
 // downloadedFiles lists playable files in dir.
-func downloadedFiles(dir string) []string {
-	entries, _ := os.ReadDir(dir)
+func downloadedFiles(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("cannot read downloads folder: %w", err)
+	}
 	var files []string
 	for _, e := range entries {
 		if !e.IsDir() && mediaExts[strings.ToLower(filepath.Ext(e.Name()))] {
 			files = append(files, e.Name())
 		}
 	}
-	return files
+	return files, nil
 }
 
 func (a *app) downloadsScreen() error {
 	dir := expandPath(a.downloadsPath())
 	for {
-		files := downloadedFiles(dir)
+		files, err := downloadedFiles(dir)
+		if err != nil {
+			return err
+		}
 		if len(files) == 0 {
 			return dialog("Downloads", S.Muted, "No downloaded videos found.")
 		}
