@@ -78,10 +78,13 @@ func guardTerminal() {
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
-		<-ch
+		sig := <-ch
 		restoreTTY()
 		leaveScreen()
 		fmt.Print("\033[?25h")
+		if sig == syscall.SIGINT {
+			os.Exit(0) // Ctrl+C is a normal way to quit
+		}
 		os.Exit(130)
 	}()
 }
