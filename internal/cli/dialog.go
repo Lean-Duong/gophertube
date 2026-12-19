@@ -59,3 +59,15 @@ func describe(err error) string {
 		return r
 	}, ansiSeq.ReplaceAllString(msg, ""))
 }
+
+// safely runs screen, turning a panic into an ordinary error.
+func safely(screen func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			restoreTTY()
+			leaveScreen()
+			err = fmt.Errorf("unexpected problem: %v", r)
+		}
+	}()
+	return screen()
+}

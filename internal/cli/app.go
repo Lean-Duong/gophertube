@@ -39,7 +39,7 @@ func (a *app) run() error {
 		if !ok { // Quit
 			return nil
 		}
-		switch err := screen(); {
+		switch err := safely(screen); {
 		case err == nil, errors.Is(err, errBack):
 		case errors.Is(err, errQuit):
 			return nil
