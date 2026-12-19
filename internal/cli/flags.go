@@ -64,7 +64,7 @@ func Flags() []cli.Flag {
 			Sources: cli.NewValueSourceChain(
 				toml.TOML("quality", altsrc.NewStringPtrSourcer(&confPath)),
 			),
-			Value:     "720p",
+			Value:     "1080p",
 			Validator: IsValidQualityFmt,
 		},
 		&cli.StringFlag{
