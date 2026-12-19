@@ -22,10 +22,11 @@ func (a *app) fullscreen() bool      { return a.cmd.Bool(FlagFullscreen) }
 func (a *app) run() error {
 	screens := map[string]func() error{
 		"Search YouTube":   a.youtubeScreen,
+		"Search Playlists": a.playlistScreen,
 		"Search Downloads": a.downloadsScreen,
 		"Settings":         a.settingsScreen,
 	}
-	menu := []string{"Search YouTube", "Search Downloads", "Settings", "Quit"}
+	menu := []string{"Search YouTube", "Search Playlists", "Search Downloads", "Settings", "Quit"}
 
 	for {
 		choice, err := pick("Select mode", menu, "")

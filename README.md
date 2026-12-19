@@ -66,6 +66,7 @@ GopherTube is a tui based youtube client. It scrapes and parses the youtube webs
 - Keyboard navigation (arrows, Enter, Tab, Esc)
 - TOML config
 - **Download videos** with quality selection ([yt-dlp](https://github.com/yt-dlp/yt-dlp))
+- **Playlists**: search them, watch or listen to a whole playlist, browse its videos, or download it into its own folder
 - **Downloads menu**: browse and play downloaded videos
 - **Thumbnail preview** in downloads menu
 
@@ -123,9 +124,10 @@ nix run github:KrishnaSSH/GopherTube
 ## Usage
 
 - Start the app: `gophertube`
-- Select between Search Youtube, Search Downloads, Settings, Quit. and press enter.
+- Select between Search Youtube, Search Playlists, Search Downloads, Settings, Quit. and press enter.
 - Use up down keys or j/k to move, Enter to play, Tab to load more, Esc to go back and ctrl-c to close
 - search something and mpv opens to play selected video.
+- While a playlist plays, `<` and `>` in mpv skip between videos. In the downloads menu, picking a video from a playlist folder plays on from there.
 
 
 ---

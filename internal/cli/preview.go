@@ -29,7 +29,11 @@ h=$((FZF_PREVIEW_LINES - 5))
 ` + thumbnailScript + `
 printf '%s\n' "$2"
 printf '%s\n' "$3"
-printf '%s · %s · %s\n' "$4" "$5" "$6"`
+info="$4"
+for part in "$5" "$6"; do
+  if [ -n "$part" ]; then info="${info:+$info · }$part"; fi
+done
+printf '%s\n' "$info"`
 
 func searchPreviewCmd() string {
 	return "sh -c '" + strings.ReplaceAll(searchPreviewScript, "'", `'\''`) + "' sh {3} {2} {5} {4} {7} {6}"
