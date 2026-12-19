@@ -206,15 +206,32 @@ func SearchYouTube(query string, limit int, progress func(current, total int)) (
 		progress(2, 2+limit)
 	}
 
-	// Load all thumbnails concurrently for faster loading
+	fetchThumbnails(videos, func(done int) {
+		if progress != nil {
+			progress(2+done, 2+limit)
+		}
+	})
+	CleanupHTTPConnections()
+
+	return videos, nil
+}
+
+// thumbnailWorkers bounds parallel downloads; playlists can hold thousands.
+const thumbnailWorkers = 16
+
+// fetchThumbnails fills in ThumbnailPath, calling progress after each one.
+func fetchThumbnails(videos []types.Video, progress func(done int)) {
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	done := 0
+	slots := make(chan struct{}, thumbnailWorkers)
 
-	for i := 0; i < len(videos); i++ {
+	for i := range videos {
 		wg.Add(1)
+		slots <- struct{}{}
 		go func(i int) {
 			defer wg.Done()
+			defer func() { <-slots }()
 			thumbPath := cacheThumbnailOptimized(videos[i].Thumbnail)
 			if thumbPath == "" && videos[i].Thumbnail != "" {
 				thumbPath = tryFallbackThumbnails(videos[i].Thumbnail)
@@ -222,18 +239,12 @@ func SearchYouTube(query string, limit int, progress func(current, total int)) (
 			videos[i].ThumbnailPath = thumbPath
 
 			mu.Lock()
+			defer mu.Unlock()
 			done++
-			if progress != nil {
-				progress(2+done, 2+limit)
-			}
-			mu.Unlock()
+			progress(done)
 		}(i)
 	}
-
 	wg.Wait()
-	CleanupHTTPConnections()
-
-	return videos, nil
 }
 
 // Optimized fallback thumbnail function

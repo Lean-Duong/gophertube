@@ -101,7 +101,7 @@ func playMpv(np nowPlaying, args ...string) error {
 
 	err := cmd.Run()
 	var ee *exec.ExitError
-	if errors.As(err, &ee) && (ee.ExitCode() == 4 || ee.ExitCode() == -1) { // quit by user or signal
+	if errors.As(err, &ee) && (ee.ExitCode() == 3 || ee.ExitCode() == 4 || ee.ExitCode() == -1) { // some playlist entries failed, or quit by user or signal
 		return nil
 	}
 	if err != nil {
@@ -127,7 +127,8 @@ func tail(s string, n int) string {
 	return "\n  " + strings.Join(keep, "\n  ")
 }
 
-func (a *app) watch(v types.Video) error {
+// watch plays v, followed by any further URLs.
+func (a *app) watch(v types.Video, next ...string) error {
 	var args []string
 	if a.fullscreen() {
 		args = append(args, "--fs")
@@ -137,7 +138,7 @@ func (a *app) watch(v types.Video) error {
 		args = append(args, "--no-video")
 	}
 	args = append(args, "--ytdl-format="+format)
-	return playMpv(nowPlayingFor("Playing", v), append(args, v.URL)...)
+	return playMpv(nowPlayingFor("Playing", v), append(append(args, v.URL), next...)...)
 }
 
 func (a *app) listen(v types.Video) error {
@@ -145,12 +146,35 @@ func (a *app) listen(v types.Video) error {
 		"--no-video", "--ytdl-format=bestaudio[ext=m4a]/bestaudio", v.URL)
 }
 
-func (a *app) playFile(path string) error {
+// playFiles plays the named files in dir, one after another.
+func (a *app) playFiles(dir string, names []string) error {
 	args := []string{}
 	if a.fullscreen() {
 		args = append(args, "--fs")
 	}
-	return playMpv(nowPlaying{Label: "Playing", Title: filepath.Base(path)}, append(args, path)...)
+	for _, n := range names {
+		args = append(args, filepath.Join(dir, n))
+	}
+	return playMpv(nowPlaying{Label: "Playing", Title: filepath.Base(names[0])}, args...)
+}
+
+// downloadArgs builds the yt-dlp flags for saving into dir under the output
+// template name, plus a warning to show if the result may be incomplete.
+func downloadArgs(dir, name, quality string) (args []string, warning string) {
+	format := qualityFormat(quality)
+	// yt-dlp treats '%' in the output template as a field; escape the directory.
+	out := strings.ReplaceAll(dir, "%", "%%") + string(filepath.Separator) + name + ".%(ext)s"
+
+	args = []string{"-f", format, "-o", out, "--newline", "--progress", "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg"}
+	if format == "bestaudio" {
+		args = append([]string{"-x"}, args...)
+	} else {
+		args = append(args, "--merge-output-format", "mp4")
+		if err := requireTools("ffmpeg"); err != nil {
+			warning = "\nffmpeg not found: video and audio may not be merged properly."
+		}
+	}
+	return args, warning
 }
 
 // download saves v with yt-dlp, showing progress on its own screen.
@@ -162,7 +186,6 @@ func (a *app) download(v types.Video, quality string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	format := qualityFormat(quality)
 	name := sanitizeFilename(v.Title)
 	if name == "" {
 		_, name, _ = strings.Cut(v.URL, "v=") // avoid a hidden ".ext" file
@@ -170,25 +193,15 @@ func (a *app) download(v types.Video, quality string) error {
 			name = "video"
 		}
 	}
-	// yt-dlp treats '%' in the output template as a field; escape the directory.
-	out := strings.ReplaceAll(dir, "%", "%%") + string(filepath.Separator) + name + ".%(ext)s"
-
-	args := []string{"-f", format, "-o", out, "--newline", "--progress", "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg"}
-	var warning string
-	if format == "bestaudio" {
-		args = append([]string{"-x"}, args...)
-	} else {
-		args = append(args, "--merge-output-format", "mp4")
-		if err := requireTools("ffmpeg"); err != nil {
-			warning = "\nffmpeg not found: video and audio may not be merged properly."
-		}
-	}
+	args, warning := downloadArgs(dir, name, quality)
 
 	if err := runDownload(fmt.Sprintf("Downloading %s as %s", v.Title, quality), append(args, v.URL)); err != nil {
 		return err
 	}
 	return dialog("Download", S.Success, "Download complete!\nSaved to: "+dir+warning)
 }
+
+var downloadItem = regexp.MustCompile(`^\[download\] Downloading item (\d+) of (\d+)`)
 
 var downloadPercent = regexp.MustCompile(`^\[download\]\s+(\d+)(?:\.\d+)?%`)
 
@@ -210,12 +223,16 @@ func runDownload(heading string, args []string) error {
 	}
 	printProgress("Starting", 0, 100)
 	lines := bufio.NewScanner(stdout)
+	item := "" // "3/20" while downloading a playlist
 	for lines.Scan() {
-		if m := downloadPercent.FindStringSubmatch(lines.Text()); m != nil {
+		if m := downloadItem.FindStringSubmatch(lines.Text()); m != nil {
+			item = " " + m[1] + "/" + m[2]
+			printProgress("Downloading"+item, 0, 100)
+		} else if m := downloadPercent.FindStringSubmatch(lines.Text()); m != nil {
 			percent, _ := strconv.Atoi(m[1])
-			printProgress("Downloading", percent, 100)
+			printProgress("Downloading"+item, percent, 100)
 		} else if strings.HasPrefix(lines.Text(), "[Merger]") || strings.HasPrefix(lines.Text(), "[ExtractAudio]") {
-			printProgress("Processing", 100, 100)
+			printProgress("Processing"+item, 100, 100)
 		}
 	}
 	_, _ = io.Copy(io.Discard, stdout) // never leave yt-dlp blocked on the pipe
