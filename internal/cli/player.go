@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -150,7 +153,7 @@ func (a *app) playFile(path string) error {
 	return playMpv(nowPlaying{Label: "Playing", Title: filepath.Base(path)}, append(args, path)...)
 }
 
-// download saves v with yt-dlp, progress printed on the normal screen.
+// download saves v with yt-dlp, showing progress on its own screen.
 func (a *app) download(v types.Video, quality string) error {
 	if err := requireTools("yt-dlp"); err != nil {
 		return err
@@ -170,21 +173,54 @@ func (a *app) download(v types.Video, quality string) error {
 	// yt-dlp treats '%' in the output template as a field; escape the directory.
 	out := strings.ReplaceAll(dir, "%", "%%") + string(filepath.Separator) + name + ".%(ext)s"
 
-	args := []string{"-f", format, "-o", out, "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg"}
+	args := []string{"-f", format, "-o", out, "--newline", "--progress", "--write-info-json", "--write-thumbnail", "--convert-thumbnails", "jpg"}
+	var warning string
 	if format == "bestaudio" {
 		args = append([]string{"-x"}, args...)
 	} else {
 		args = append(args, "--merge-output-format", "mp4")
 		if err := requireTools("ffmpeg"); err != nil {
-			fmt.Println("  " + S.Warning.Render("ffmpeg not found: video and audio may not be merged properly."))
+			warning = "\nffmpeg not found: video and audio may not be merged properly."
 		}
 	}
-	fmt.Println("\n  " + S.Accent.Render(fmt.Sprintf("Downloading %q as %s...", v.Title, quality)))
 
-	cmd := exec.Command("yt-dlp", append(args, v.URL)...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err := cmd.Run(); err != nil {
+	if err := runDownload(fmt.Sprintf("Downloading %s as %s", v.Title, quality), append(args, v.URL)); err != nil {
+		return err
+	}
+	return dialog("Download", S.Success, "Download complete!\nSaved to: "+dir+warning)
+}
+
+var downloadPercent = regexp.MustCompile(`^\[download\]\s+(\d+)(?:\.\d+)?%`)
+
+// runDownload runs yt-dlp, drawing its progress instead of its log.
+func runDownload(heading string, args []string) error {
+	defer enterScreen()()
+	defer quietInput()()
+	fmt.Print("\033[1;4H" + S.Accent.MaxWidth(dialogWidth).Render(cleanField(heading)))
+
+	cmd := exec.Command("yt-dlp", args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}
-	return dialog("Download", S.Success, "Download complete!\nSaved to: "+dir)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("download failed: %w", err)
+	}
+	printProgress("Starting", 0, 100)
+	lines := bufio.NewScanner(stdout)
+	for lines.Scan() {
+		if m := downloadPercent.FindStringSubmatch(lines.Text()); m != nil {
+			percent, _ := strconv.Atoi(m[1])
+			printProgress("Downloading", percent, 100)
+		} else if strings.HasPrefix(lines.Text(), "[Merger]") || strings.HasPrefix(lines.Text(), "[ExtractAudio]") {
+			printProgress("Processing", 100, 100)
+		}
+	}
+	_, _ = io.Copy(io.Discard, stdout) // never leave yt-dlp blocked on the pipe
+	if err := cmd.Wait(); err != nil {
+		return fmt.Errorf("download failed: %w%s", err, tail(stderr.String(), 6))
+	}
+	return nil
 }
