@@ -186,6 +186,5 @@ func (a *app) download(v types.Video, quality string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}
-	pause(S.Success.Render("Download complete!") + " " + S.Muted.Render("Saved to: "+dir))
-	return nil
+	return dialog("Download", S.Success, "Download complete!\nSaved to: "+dir)
 }

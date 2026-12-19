@@ -29,8 +29,7 @@ func (a *app) downloadsScreen() error {
 	for {
 		files := downloadedFiles(dir)
 		if len(files) == 0 {
-			notify(S.Muted.Render("No downloaded videos found."))
-			return nil
+			return dialog("Downloads", S.Muted, "No downloaded videos found.")
 		}
 		res, err := runFzf(fzfOpts{
 			Input: strings.Join(files, "\n"),
@@ -51,7 +50,9 @@ func (a *app) downloadsScreen() error {
 		if err := a.playFile(filepath.Join(dir, res.Items[0])); errors.Is(err, errQuit) {
 			return err
 		} else if err != nil {
-			showError(err)
+			if err := showError(err); err != nil {
+				return err
+			}
 		}
 	}
 }

@@ -81,9 +81,13 @@ func (a *app) pickVideo(query string, videos []types.Video, cursor int) ([]types
 		more, err := searchVideos(query, len(videos)+a.searchLimit())
 		switch {
 		case err != nil:
-			notify(S.Danger.Render("Could not load more: " + err.Error()))
+			if showError(fmt.Errorf("could not load more: %w", err)) != nil {
+				return videos, -1, errQuit
+			}
 		case len(more) <= len(videos):
-			notify(S.Muted.Render("No more results."))
+			if dialog("Search", S.Muted, "No more results.") != nil {
+				return videos, -1, errQuit
+			}
 		default:
 			videos, cursor = more, picked
 		}
@@ -110,7 +114,9 @@ func (a *app) youtubeScreen() error {
 				if err == nil {
 					err = errors.New("no results found")
 				}
-				showError(err)
+				if err := showError(err); err != nil {
+					return err
+				}
 				continue
 			}
 			videos, cursor = found, 0
@@ -131,7 +137,9 @@ func (a *app) youtubeScreen() error {
 		if err := a.videoActions(videos[idx]); errors.Is(err, errQuit) {
 			return err
 		} else if err != nil && !errors.Is(err, errBack) {
-			showError(err)
+			if err := showError(err); err != nil {
+				return err
+			}
 		}
 	}
 }

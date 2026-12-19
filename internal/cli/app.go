@@ -44,7 +44,9 @@ func (a *app) run() error {
 		case errors.Is(err, errQuit):
 			return nil
 		default:
-			showError(err)
+			if showError(err) != nil {
+				return nil
+			}
 		}
 	}
 }
