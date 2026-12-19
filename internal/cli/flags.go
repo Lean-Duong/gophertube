@@ -20,6 +20,9 @@ const (
 	FlagDownloadsPath = "downloads-path"
 	FlagTheme         = "theme"
 	FlagFullscreen    = "fullscreen"
+	FlagVP9           = "vp9"
+	FlagCountry       = "country"
+	FlagCava          = "cava"
 
 	defaultConfigPath    = "$HOME/.config/gophertube/gophertube.toml"
 	defaultDownloadsPath = "$HOME/Videos/GopherTube"
@@ -82,6 +85,27 @@ func Flags() []cli.Flag {
 			),
 			Value: true,
 		},
+		&cli.BoolFlag{
+			Name: FlagVP9,
+			Sources: cli.NewValueSourceChain(
+				toml.TOML("vp9", altsrc.NewStringPtrSourcer(&confPath)),
+			),
+			Value: true,
+		},
+		&cli.StringFlag{
+			Name: FlagCountry,
+			Sources: cli.NewValueSourceChain(
+				toml.TOML("country", altsrc.NewStringPtrSourcer(&confPath)),
+			),
+			Value: "US",
+		},
+		&cli.BoolFlag{
+			Name: FlagCava,
+			Sources: cli.NewValueSourceChain(
+				toml.TOML("cava", altsrc.NewStringPtrSourcer(&confPath)),
+			),
+			Value: true,
+		},
 	}
 }
 
@@ -108,6 +132,9 @@ type GopherTubeConfig struct {
 	DownloadsPath string `toml:"downloads_path"`
 	Theme         string `toml:"theme"`
 	Fullscreen    bool   `toml:"fullscreen"`
+	VP9           bool   `toml:"vp9"`
+	Country       string `toml:"country"`
+	Cava          bool   `toml:"cava"`
 }
 
 func SaveConfig(cmd *cli.Command) error {
@@ -126,6 +153,9 @@ func SaveConfig(cmd *cli.Command) error {
 		DownloadsPath: cmd.String(FlagDownloadsPath),
 		Theme:         CurrentThemeName(),
 		Fullscreen:    cmd.Bool(FlagFullscreen),
+		VP9:           cmd.Bool(FlagVP9),
+		Country:       cmd.String(FlagCountry),
+		Cava:          cmd.Bool(FlagCava),
 	}
 
 	f, err := os.Create(confPath)
