@@ -1,10 +1,14 @@
+// Command gophertube is a terminal YouTube client: it searches, then plays
+// through mpv.
 package main
 
 import (
 	"context"
 	"fmt"
-	"github.com/krishnassh/gophertube/internal/cli"
 	"os"
+
+	"github.com/krishnassh/gophertube/internal/cli"
+	"github.com/krishnassh/gophertube/internal/services"
 )
 
 func main() {
