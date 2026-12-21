@@ -25,13 +25,14 @@ func (a *app) vp9() bool             { return a.cmd.Bool(FlagVP9) }
 func (a *app) run() error {
 	screens := map[string]func() error{
 		"Search YouTube":   a.youtubeScreen,
+		"Search Playlists": a.playlistScreen,
 		"Search Downloads": a.downloadsScreen,
 		"Settings":         a.settingsScreen,
 	}
-	menu := []string{"Search YouTube", "Search Downloads", "Settings", "Quit"}
+	menu := []string{"Search YouTube", "Search Playlists", "Search Downloads", "Settings", "Quit"}
 
 	for {
-		choice, err := pick("Select mode", menu, "")
+		choice, err := pickBanner("Select mode", menu)
 		if err != nil {
 			if errors.Is(err, errBack) || errors.Is(err, errQuit) {
 				return nil
@@ -42,12 +43,14 @@ func (a *app) run() error {
 		if !ok { // Quit
 			return nil
 		}
-		switch err := screen(); {
+		switch err := safely(screen); {
 		case err == nil, errors.Is(err, errBack):
 		case errors.Is(err, errQuit):
 			return nil
 		default:
-			showError(err)
+			if showError(err) != nil {
+				return nil
+			}
 		}
 	}
 }
