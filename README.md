@@ -62,6 +62,8 @@ GopherTube is a terminal YouTube client. It reads YouTube directly (no API key, 
   <br><em>results with a thumbnail preview</em>
   <img src="assets/playback.png" alt="Playback screen with description, thumbnail and sound bars" style="width:100%;max-width:900px;min-width:300px;" />
   <br><em>playback: description, thumbnail and sound bars beside mpv</em>
+  <img src="assets/music.png" alt="Music player: listening to a song with its cover and sound bars" style="width:100%;max-width:900px;min-width:300px;" />
+  <br><em>listening: the song's cover and sound bars</em>
 </p>
 
 
