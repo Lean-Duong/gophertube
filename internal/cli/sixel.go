@@ -11,7 +11,6 @@ import (
 
 	"github.com/mattn/go-sixel"
 	"golang.org/x/image/draw"
-	"golang.org/x/sys/unix"
 )
 
 // sixelTerminal reports whether the terminal can show real pictures, and the
@@ -25,11 +24,7 @@ func sixelTerminal() (cellW, cellH int, ok bool) {
 	if !strings.HasPrefix(term, "foot") && os.Getenv("TERM_PROGRAM") != "WezTerm" && !strings.HasPrefix(term, "mlterm") {
 		return 0, 0, false
 	}
-	ws, err := unix.IoctlGetWinsize(int(os.Stdout.Fd()), unix.TIOCGWINSZ)
-	if err != nil || ws.Col == 0 || ws.Row == 0 || ws.Xpixel == 0 || ws.Ypixel == 0 {
-		return 0, 0, false
-	}
-	return int(ws.Xpixel) / int(ws.Col), int(ws.Ypixel) / int(ws.Row), true
+	return cellSize(os.Stdout)
 }
 
 // sixelPicture draws the image at path as a picture that fits in cols by rows
