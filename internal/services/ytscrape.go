@@ -2,11 +2,13 @@ package services
 
 import (
 	"bytes"
+	"context"
 	"crypto/md5"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -184,8 +186,30 @@ func SearchYouTube(query string, limit int, progress func(current, total int)) (
 // thumbnailWorkers bounds parallel downloads; playlists can hold thousands.
 const thumbnailWorkers = 16
 
-// fetchThumbnails fills in ThumbnailPath, calling progress after each one.
+// How long a thumbnail may take. One download gets thumbnailTimeout; all the
+// thumbnails of a search together get thumbnailBudget. A slow one is skipped,
+// so the list shows (with a blank preview for it) instead of waiting on it.
+var (
+	thumbnailTimeout = 4 * time.Second
+	thumbnailBudget  = 6 * time.Second
+)
+
+// thumbnailClient is shared by every thumbnail download, so they reuse one
+// connection instead of each opening, and leaking, their own.
+var thumbnailClient = &http.Client{Transport: &http.Transport{
+	DialContext:         (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second, FallbackDelay: 20 * time.Millisecond}).DialContext,
+	TLSHandshakeTimeout: 3 * time.Second,
+	ForceAttemptHTTP2:   true,
+	MaxIdleConns:        32,
+	MaxIdleConnsPerHost: 16,
+	IdleConnTimeout:     90 * time.Second,
+}}
+
+// fetchThumbnails fills in ThumbnailPath, calling progress after each one. It
+// gives up on the ones still loading when thumbnailBudget has passed.
 func fetchThumbnails(videos []types.Video, progress func(done int)) {
+	ctx, cancel := context.WithTimeout(context.Background(), thumbnailBudget)
+	defer cancel()
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	done := 0
@@ -197,11 +221,7 @@ func fetchThumbnails(videos []types.Video, progress func(done int)) {
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-slots }()
-			thumbPath := cacheThumbnailOptimized(videos[i].Thumbnail)
-			if thumbPath == "" && videos[i].Thumbnail != "" {
-				thumbPath = tryFallbackThumbnails(videos[i].Thumbnail)
-			}
-			videos[i].ThumbnailPath = thumbPath
+			videos[i].ThumbnailPath = cacheThumbnailWithFallbacks(ctx, videos[i].Thumbnail)
 
 			mu.Lock()
 			defer mu.Unlock()
@@ -212,93 +232,79 @@ func fetchThumbnails(videos []types.Video, progress func(done int)) {
 	wg.Wait()
 }
 
-// Optimized fallback thumbnail function
-func tryFallbackThumbnails(originalURL string) string {
-	fallbackURLs := []string{
-		strings.ReplaceAll(originalURL, "default", "hqdefault"),
-		strings.ReplaceAll(originalURL, "default", "mqdefault"),
-		strings.ReplaceAll(originalURL, "default", "sddefault"),
-		strings.ReplaceAll(originalURL, "default", "maxresdefault"),
-	}
+// thumbnailName is the file name of a thumbnail: default, mqdefault, hqdefault...
+var thumbnailName = regexp.MustCompile(`/(?:maxres|sd|hq|mq)?default(\.jpg|\.webp)`)
 
-	for _, fallbackURL := range fallbackURLs {
-		if fallbackURL != originalURL {
-			thumbPath := cacheThumbnailOptimized(fallbackURL)
-			if thumbPath != "" {
-				return thumbPath
-			}
+// fallbackThumbnailURLs are other sizes of the same picture, for when the one
+// asked for is missing.
+func fallbackThumbnailURLs(original string) []string {
+	var out []string
+	for _, name := range []string{"hqdefault", "mqdefault"} {
+		if u := thumbnailName.ReplaceAllString(original, "/"+name+"$1"); u != original && thumbnailName.MatchString(original) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// cacheThumbnailWithFallbacks downloads the thumbnail, or another size of it.
+// It returns "" when there is none, or the time is up.
+func cacheThumbnailWithFallbacks(ctx context.Context, url string) string {
+	if path := cacheThumbnail(ctx, url); path != "" || url == "" {
+		return path
+	}
+	for _, fallback := range fallbackThumbnailURLs(url) {
+		if path := cacheThumbnail(ctx, fallback); path != "" {
+			return path
 		}
 	}
 	return ""
 }
 
-func cacheThumbnailOptimized(url string) string {
-	if url == "" {
+// cacheThumbnail downloads url into the thumbnail cache, once, and returns the
+// file's path, or "" if that failed or ctx ran out.
+func cacheThumbnail(ctx context.Context, url string) string {
+	if url == "" || ctx.Err() != nil {
 		return ""
 	}
 	hash := fmt.Sprintf("%x", md5.Sum([]byte(url)))
 	cacheDir := filepath.Join(os.TempDir(), "gophertube-thumbs")
 	os.MkdirAll(cacheDir, 0o755)
 	thumbPath := filepath.Join(cacheDir, hash+".jpg")
-
 	if _, err := os.Stat(thumbPath); err == nil {
 		return thumbPath
 	}
 
-	// Try multiple times with different timeouts
-	for attempt := 0; attempt < 3; attempt++ {
-		timeout := time.Duration(2+attempt) * time.Second
-		client := &http.Client{
-			Timeout: timeout,
-			Transport: &http.Transport{
-				MaxIdleConns:        10,
-				MaxIdleConnsPerHost: 5,
-				IdleConnTimeout:     30 * time.Second,
-				DisableCompression:  false,
-			},
-		}
-
-		req, err := http.NewRequest("GET", url, nil)
-		if err != nil {
-			continue
-		}
-
-		req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-		req.Header.Set("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
-		req.Header.Set("Accept-Encoding", "gzip, deflate")
-		req.Header.Set("Connection", "keep-alive")
-		req.Header.Set("Cache-Control", "no-cache")
-		req.Header.Set("Referer", "https://www.youtube.com/")
-
-		resp, err := client.Do(req)
-		if err != nil {
-			continue
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != 200 {
-			continue
-		}
-
-		data, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
-		if err != nil || len(data) == 0 || isHTML(data) {
-			continue
-		}
-
-		tempPath := thumbPath + ".tmp"
-		if err := os.WriteFile(tempPath, data, 0o644); err != nil {
-			continue
-		}
-
-		if err := os.Rename(tempPath, thumbPath); err != nil {
-			os.Remove(tempPath)
-			continue
-		}
-
-		return thumbPath
+	ctx, cancel := context.WithTimeout(ctx, thumbnailTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return ""
 	}
-
-	return ""
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
+	req.Header.Set("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
+	req.Header.Set("Referer", "https://www.youtube.com/")
+	resp, err := thumbnailClient.Do(req)
+	if err != nil {
+		return ""
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	if err != nil || len(data) == 0 || isHTML(data) {
+		return ""
+	}
+	tempPath := thumbPath + ".tmp"
+	if err := os.WriteFile(tempPath, data, 0o644); err != nil {
+		return ""
+	}
+	if err := os.Rename(tempPath, thumbPath); err != nil {
+		os.Remove(tempPath)
+		return ""
+	}
+	return thumbPath
 }
 
 // CleanupHTTPConnections closes idle connections to prevent memory leaks
@@ -410,7 +416,11 @@ func channelAvatar(m map[string]interface{}) string {
 
 // CacheImage downloads an image to the thumbnail cache and returns its path,
 // or "" if it could not be fetched.
-func CacheImage(url string) string { return cacheThumbnailOptimized(url) }
+func CacheImage(url string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), thumbnailBudget)
+	defer cancel()
+	return cacheThumbnail(ctx, url)
+}
 
 func safeJQString(m map[string]interface{}, keys ...string) string {
 	cur := m
