@@ -40,7 +40,7 @@ A simple terminal YouTube client for searching and watching videos using [yt-dlp
 
 ## Overview
 
-GopherTube is a tui based youtube client. It scrapes and parses the youtube website to get the metadate and uses [mpv](https://mpv.io/) to play videos. The ui is built on [fzf](https://github.com/junegunn/fzf), with thumbnail previews drawn by [chafa](https://hpjansson.org/chafa/), and is keyboard driven.
+GopherTube is a tui based youtube client. It scrapes and parses the youtube website to get the metadate and uses [mpv](https://mpv.io/) to play videos. The ui is built with [Bubble Tea](https://github.com/charmbracelet/bubbletea), with thumbnail previews drawn by [chafa](https://hpjansson.org/chafa/), and is keyboard driven.
 
 <p align="left">
   <img src="assets/demo.gif" alt="GopherTube demo" style="width:100%;max-width:900px;min-width:300px;" />
@@ -62,10 +62,11 @@ GopherTube is a tui based youtube client. It scrapes and parses the youtube webs
 
 - **Fast YouTube search** (scrapes YouTube directly, no API key needed)
 - Play videos with [mpv](https://mpv.io/)
-- Minimal terminal UI (fzf)
+- Minimal terminal UI (Bubble Tea)
 - Keyboard navigation (arrows, Enter, Tab, Esc)
 - TOML config
 - **Download videos** with quality selection ([yt-dlp](https://github.com/yt-dlp/yt-dlp))
+- **Playlists**: search them, watch or listen to a whole playlist, browse its videos, or download it into its own folder
 - **Downloads menu**: browse and play downloaded videos
 - **Thumbnail preview** in downloads menu
 
@@ -77,8 +78,7 @@ GopherTube is a tui based youtube client. It scrapes and parses the youtube webs
 ## Prerequisites
 
 - [Go 1.26+](https://go.dev/dl/) (only to build from source)
-- [fzf](https://github.com/junegunn/fzf) (menus and result lists)
-- [chafa](https://hpjansson.org/chafa/) (thumbnail previews)
+- [chafa](https://hpjansson.org/chafa/) (thumbnail previews, with `awk` for Kitty image spacing)
 - [mpv](https://mpv.io/) (media player)
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) (YouTube downloader)
 - [ffmpeg](https://ffmpeg.org/) (optional, merges video and audio when downloading)
@@ -123,10 +123,12 @@ nix run github:KrishnaSSH/GopherTube
 ## Usage
 
 - Start the app: `gophertube`
-- Select between Search Youtube, Search Downloads, Settings, Quit. and press enter.
+- Select between Search Youtube, Search Playlists, Search Downloads, Settings, Quit. and press enter.
 - Use up down keys or j/k to move, Enter to play, Tab to load more, Esc to go back and ctrl-c to close
 - search something and mpv opens to play selected video.
-- While a video plays, press `Alt+q` to drop to a lower quality or `Alt+Q` to go higher, without restarting playback. Rebind them in mpv's `input.conf` with `script-binding gophertube/quality-down` and `script-binding gophertube/quality-up`.
+- While a playlist plays, `<` and `>` in mpv skip between videos. In the downloads menu, picking a video from a playlist folder plays on from there.
+- The playback screen shows the video's description while you watch (`↑`/`↓`/`PgUp`/`PgDn` scroll it) and the channel's picture while you listen (needs chafa). It also takes `space` pause, `←`/`→` seek, `9`/`0` volume and `q` quit; mpv's own keys work in its window.
+- While a video plays, press `-` or `+` to lower or raise the quality, or `h` to pick from a list (mpv 0.39 or newer). Rebind them in mpv's `input.conf` with `script-binding gophertube/quality-down`, `quality-up` and `quality-menu`.
 
 
 ---
@@ -141,11 +143,11 @@ quality = "1080p"            # default: 1080p (any "<height>p", or Audio for aud
 downloads_path = "/home/$USER/Videos/GopherTube"  # where to save downloads
 theme = "Slate"                                   # default: Slate (Slate, Tokyo Night, Catppuccin Mocha, Gruvbox, Nord, Dracula, Rose Pine, Everforest)
 fullscreen = true                                 # default: true; set to false for windowed mpv (tiling WMs)
-```
-
 country = "US"                                    # default: US; two-letter region for search results and availability (also in Settings)
 cava = true                                       # default: true; show cava sound bars while playing (does nothing if cava is not installed)
 vp9 = true                                        # default: true; use VP9 where it is much smaller than h264 (quicker seeks); false keeps h264
+```
+
 ### Configuration Options
 
 | Key             | Type   | Default                                   | Description                                  |
@@ -155,11 +157,11 @@ vp9 = true                                        # default: true; use VP9 where
 | downloads_path   | string | "$HOME/Videos/GopherTube"                | Directory to save downloads.                 |
 | theme            | string | "Slate"                                   | Default application theme.                   |
 | fullscreen       | bool   | true                                      | Start mpv in fullscreen for video playback. Set to `false` for tiling WMs. |
-
----
 | country          | string | "US"                                      | Region YouTube shows (search results, suggestions, availability). Also in Settings. |
 | cava             | bool   | true                                      | Show cava sound bars while playing. Does nothing if cava is not installed. Also in Settings. |
 | vp9              | bool   | true                                      | Pick VP9 over h264 where it is under half the size (1080p and up), for quicker seeks and buffering. Set to `false` if your GPU can't decode VP9 in hardware. Also in Settings. |
+
+---
 
 
 
@@ -196,7 +198,6 @@ vp9 = true                                        # default: true; use VP9 where
   </table>
 </div>
 
-
 ## License
 
 [![GPL v3](https://www.gnu.org/graphics/gplv3-127x51.png)](LICENSE)
@@ -212,3 +213,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ---
 
+### 🪙 Pump.fun GTUBE Coin
+
+**CA:** `Dtq69sS8jH66NotpbwaGvFQpSG1qtCMG6QpBrC4Jpump`
+
+[![Pump.fun](https://img.shields.io/badge/Pump.fun-View%20Coin-00D18C?style=for-the-badge)](https://pump.fun/coin/Dtq69sS8jH66NotpbwaGvFQpSG1qtCMG6QpBrC4Jpump)
