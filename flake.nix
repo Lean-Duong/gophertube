@@ -12,7 +12,7 @@
         pkgs = nixpkgs.legacyPackages.${system};
 
         # Updated by the release workflow.
-        version = "3.0.2";
+        version = "3.0.3";
 
         # Programs gophertube shells out to at runtime.
         runtimeDeps = with pkgs; [ fzf chafa gawk mpv yt-dlp ffmpeg ];
