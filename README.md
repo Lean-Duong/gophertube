@@ -1,3 +1,5 @@
+
+https://github.com/user-attachments/assets/7867bba6-0115-49d2-97f4-0bd596ab3b74
 <div align="left">
   <img src="assets/logo.png" alt="GopherTube Logo" width="200" />
 </div>
@@ -47,9 +49,12 @@ A fast terminal YouTube client: search, watch and listen, with [mpv](https://mpv
 
 GopherTube is a terminal YouTube client. It reads YouTube directly (no API key, no account) and hands the stream to [mpv](https://mpv.io/). The interface is built with [Bubble Tea](https://github.com/charmbracelet/bubbletea). Video lists use [fzf](https://github.com/junegunn/fzf) with thumbnails drawn by [chafa](https://hpjansson.org/chafa/), and thumbnails are sharp pictures on terminals that support sixel. It works from the keyboard and the mouse.
 
-<p align="left">
-  <img src="assets/demo.gif" alt="GopherTube demo" style="width:100%;max-width:900px;min-width:300px;" />
-</p>
+
+
+https://github.com/user-attachments/assets/30ca9248-863f-4e79-805f-53152aa992c0
+
+
+
 
 **Screenshots**
 
