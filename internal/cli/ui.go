@@ -37,7 +37,7 @@ func requireTools(names ...string) error {
 }
 
 func run(m tea.Model) (tea.Model, error) {
-	return tea.NewProgram(m, tea.WithAltScreen()).Run()
+	return tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 }
 
 // withFooter puts footer on the last row of a screen h rows tall, leaving a
@@ -238,8 +238,45 @@ func (m *listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.previews[msg.key] = msg.text
 	case tea.KeyMsg:
 		return m, m.key(msg)
+	case tea.MouseMsg:
+		return m, m.mouse(msg)
 	}
 	return m, nil
+}
+
+// bodyTop is the screen row the first row of the list is drawn on: a blank
+// row, the banner if there is one, the prompt, and a blank row.
+func (m *listModel) bodyTop() int { return 3 + m.bannerHeight() }
+
+// mouse scrolls the list with the wheel and takes the row that is clicked.
+func (m *listModel) mouse(msg tea.MouseMsg) tea.Cmd {
+	if msg.Action != tea.MouseActionPress {
+		return nil
+	}
+	switch msg.Button {
+	case tea.MouseButtonWheelUp:
+		return m.move(-1)
+	case tea.MouseButtonWheelDown:
+		return m.move(1)
+	case tea.MouseButtonLeft:
+		left := margin
+		if m.hasPreview { // the list is to the right of the preview
+			left += m.previewWidth() + 4
+		}
+		line, row := msg.Y-m.bodyTop(), 0
+		if msg.X < left || line < 0 || line >= m.bodyHeight() {
+			return nil
+		}
+		if row = m.top + line; row >= len(m.visible) {
+			return nil
+		}
+		m.cursor = row
+		if m.o.OnMove != nil {
+			m.o.OnMove(m.current())
+		}
+		return m.finish("")
+	}
+	return nil
 }
 
 // resize fits the list to a new window size. The banner animates when it is
@@ -352,7 +389,7 @@ func (m *listModel) View() string {
 		body = lipgloss.JoinHorizontal(lipgloss.Top, left, bar, " ", list)
 	}
 
-	hint := "enter select  ·  esc back"
+	hint := "enter or click select  ·  esc back"
 	if m.o.Tab {
 		hint += "  ·  tab more results"
 	}
@@ -423,6 +460,8 @@ type promptModel struct {
 	accepted  bool
 	result    string
 	lastQuery string
+	plain     bool   // a line of text to edit, with no search suggestions
+	hint      string // what to type, shown under the box in plain mode
 }
 
 // promptQuery asks for a line of text and lists YouTube's search suggestions
@@ -447,14 +486,38 @@ func promptQuery(title, initial string) (string, error) {
 	return m.result, nil
 }
 
+// promptText asks for a line of text, starting from initial; hint says what to
+// type. Esc leaves it as it was (errBack).
+func promptText(title, initial, hint string) (string, error) {
+	in := textinput.New()
+	in.Prompt = ""
+	in.SetValue(initial)
+	in.CursorEnd()
+	in.Cursor.Style = S.Accent
+	in.TextStyle = S.Text
+	in.Focus()
+	out, err := run(&promptModel{title: title, input: in, plain: true, hint: hint})
+	if err != nil {
+		return "", err
+	}
+	m := out.(*promptModel)
+	if m.err != nil {
+		return "", m.err
+	}
+	return m.result, nil
+}
+
 func (m *promptModel) Init() tea.Cmd {
-	if m.input.Value() != "" {
+	if m.input.Value() != "" && !m.plain {
 		return tea.Batch(textinput.Blink, m.fetch(m.input.Value()))
 	}
 	return textinput.Blink
 }
 
 func (m *promptModel) fetch(q string) tea.Cmd {
+	if m.plain {
+		return nil
+	}
 	m.seq++
 	seq := m.seq
 	return tea.Tick(80*time.Millisecond, func(time.Time) tea.Msg { return suggestTick{seq} })
@@ -539,6 +602,12 @@ func (m *promptModel) View() string {
 	}
 	var b strings.Builder
 	b.WriteString("\n" + pad() + S.Accent.Render(m.title+" > ") + m.input.View() + "\n\n")
+	if m.plain {
+		if m.hint != "" {
+			b.WriteString(pad() + S.Muted.Render(m.hint) + "\n")
+		}
+		return withFooter(strings.TrimRight(b.String(), "\n"), pad()+S.Muted.Render("enter save  ·  esc back"), m.h)
+	}
 	for i, r := range m.rows() {
 		if i >= max(1, m.h-6) {
 			break
