@@ -63,3 +63,19 @@ func stripStyle(s string) string {
 	}
 	return b.String()
 }
+
+// The sound bars take no room until cava has started with the video.
+func TestVizSpaceOnlyOnceCavaStarted(t *testing.T) {
+	m := &playScreen{wantViz: true, h: 40}
+	if got := m.vizHeight(); got != 0 {
+		t.Errorf("before the video launched: %d rows, want none", got)
+	}
+	m.viz = &cavaViz{}
+	if got := m.vizHeight(); got != vizRows+1 {
+		t.Errorf("after cava started: %d rows, want %d", got, vizRows+1)
+	}
+	m.h = 20
+	if got := m.vizHeight(); got != 0 {
+		t.Errorf("on a short screen: %d rows, want none", got)
+	}
+}

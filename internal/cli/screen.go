@@ -505,10 +505,11 @@ func (m *playScreen) layout() {
 	m.vp.SetContent(lipgloss.NewStyle().Width(width).Render(text))
 }
 
-// vizHeight is the rows the sound bars take with the gap under them: none when
-// cava is missing or the screen is too short.
+// vizHeight is the rows the sound bars take with the gap under them. It is
+// none until cava has started, which is when the video has launched in mpv, and
+// none for good when cava is missing, turned off or the screen is too short.
 func (m *playScreen) vizHeight() int {
-	if !m.wantViz || m.h < 24 {
+	if m.viz == nil || m.h < 24 {
 		return 0
 	}
 	return vizRows + 1
@@ -525,7 +526,7 @@ func (m *playScreen) View() string {
 	}
 	status := m.status()
 	if m.vizHeight() > 0 {
-		// Until cava has something to show, a row of low bars fills the space.
+		// Until cava has a sound to show, a row of low bars fills the space.
 		bars := m.viz.view(m.w - margin*2)
 		if bars == "" {
 			bars = idleBars(m.w - margin*2)
