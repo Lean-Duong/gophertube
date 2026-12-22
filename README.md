@@ -1,5 +1,4 @@
 
-https://github.com/user-attachments/assets/7867bba6-0115-49d2-97f4-0bd596ab3b74
 <div align="left">
   <img src="assets/logo.png" alt="GopherTube Logo" width="200" />
 </div>
