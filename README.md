@@ -143,6 +143,9 @@ theme = "Slate"                                   # default: Slate (Slate, Tokyo
 fullscreen = true                                 # default: true; set to false for windowed mpv (tiling WMs)
 ```
 
+country = "US"                                    # default: US; two-letter region for search results and availability (also in Settings)
+cava = true                                       # default: true; show cava sound bars while playing (does nothing if cava is not installed)
+vp9 = true                                        # default: true; use VP9 where it is much smaller than h264 (quicker seeks); false keeps h264
 ### Configuration Options
 
 | Key             | Type   | Default                                   | Description                                  |
@@ -154,12 +157,12 @@ fullscreen = true                                 # default: true; set to false 
 | fullscreen       | bool   | true                                      | Start mpv in fullscreen for video playback. Set to `false` for tiling WMs. |
 
 ---
-
-
-
 | country          | string | "US"                                      | Region YouTube shows (search results, suggestions, availability). Also in Settings. |
 | cava             | bool   | true                                      | Show cava sound bars while playing. Does nothing if cava is not installed. Also in Settings. |
 | vp9              | bool   | true                                      | Pick VP9 over h264 where it is under half the size (1080p and up), for quicker seeks and buffering. Set to `false` if your GPU can't decode VP9 in hardware. Also in Settings. |
+
+
+
 
 ## Star History
 
