@@ -23,7 +23,7 @@
           src = pkgs.lib.cleanSource ./.;
 
           # Updated by the release workflow.
-          vendorHash = "sha256-p1bL2ZQbeTCf18b19vBbTucU79bx9aB2Y+kWsGTKx5c=";
+          vendorHash = "sha256-OR/Tpx3fcH00+D8oRdyrr4wFLFNgRpICTEqQe0G9dIs=";
 
           env.CGO_ENABLED = "0";
           ldflags = [
