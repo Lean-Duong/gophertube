@@ -137,7 +137,7 @@ Create `~/.config/gophertube/gophertube.toml`:
 
 ```toml
 search_limit = 30
-quality = "720p"            # default: 720p (any "<height>p", or Audio for audio only)
+quality = "1080p"            # default: 1080p (any "<height>p", or Audio for audio only)
 downloads_path = "/home/$USER/Videos/GopherTube"  # where to save downloads
 theme = "Slate"                                   # default: Slate (Slate, Tokyo Night, Catppuccin Mocha, Gruvbox, Nord, Dracula, Rose Pine, Everforest)
 fullscreen = true                                 # default: true; set to false for windowed mpv (tiling WMs)
@@ -148,7 +148,7 @@ fullscreen = true                                 # default: true; set to false 
 | Key             | Type   | Default                                   | Description                                  |
 |------------------|--------|-------------------------------------------|----------------------------------------------|
 | search_limit     | int    | 30                                        | Max results to fetch per page/load more.     |
-| quality          | string | "720p"                                    | Preferred quality (`<height>p`) or `Audio` for audio-only. |
+| quality          | string | "1080p"                                    | Preferred quality (`<height>p`) or `Audio` for audio-only. |
 | downloads_path   | string | "$HOME/Videos/GopherTube"                | Directory to save downloads.                 |
 | theme            | string | "Slate"                                   | Default application theme.                   |
 | fullscreen       | bool   | true                                      | Start mpv in fullscreen for video playback. Set to `false` for tiling WMs. |
@@ -157,6 +157,9 @@ fullscreen = true                                 # default: true; set to false 
 
 
 
+| country          | string | "US"                                      | Region YouTube shows (search results, suggestions, availability). Also in Settings. |
+| cava             | bool   | true                                      | Show cava sound bars while playing. Does nothing if cava is not installed. Also in Settings. |
+| vp9              | bool   | true                                      | Pick VP9 over h264 where it is under half the size (1080p and up), for quicker seeks and buffering. Set to `false` if your GPU can't decode VP9 in hardware. Also in Settings. |
 
 ## Star History
 
