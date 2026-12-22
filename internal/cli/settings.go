@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -15,20 +16,67 @@ type setting struct {
 	change func() error // runs when the row is chosen
 }
 
-// toggle flips the on/off setting named flag, saves it, and tells apply.
-func (a *app) toggle(flag string, apply func(bool)) error {
-	on := a.cmd.Bool(flag)
-	if err := a.cmd.Set(flag, fmt.Sprint(!on)); err != nil {
+// set changes the setting named flag to value and saves the config file.
+func (a *app) set(flag, value string) error {
+	if err := a.cmd.Set(flag, value); err != nil {
 		return err
 	}
-	apply(!on)
 	if err := SaveConfig(a.cmd); err != nil {
 		return fmt.Errorf("setting changed but not saved: %w", err)
 	}
 	return nil
 }
 
-// settingsScreen is the list of settings that can be changed from here.
+// toggle flips the on/off setting named flag, saves it, and tells apply.
+func (a *app) toggle(flag string, apply func(bool)) error {
+	on := !a.cmd.Bool(flag)
+	if err := a.set(flag, fmt.Sprint(on)); err != nil {
+		return err
+	}
+	apply(on)
+	return nil
+}
+
+const (
+	minSearchLimit = 1
+	maxSearchLimit = 100
+)
+
+// searchLimitScreen asks how many results to load at a time.
+func (a *app) searchLimitScreen() error {
+	hint := fmt.Sprintf("how many results to load at a time, %d to %d", minSearchLimit, maxSearchLimit)
+	initial := strconv.Itoa(a.searchLimit())
+	for {
+		text, err := promptText("Search results", initial, hint)
+		if err != nil || text == "" {
+			return err
+		}
+		n, convErr := strconv.Atoi(text)
+		if convErr != nil || n < minSearchLimit || n > maxSearchLimit {
+			if err := dialog("Search results", S.Warning, hint+"."); err != nil {
+				return err
+			}
+			initial = text
+			continue
+		}
+		return a.set(FlagSearchLimit, strconv.Itoa(n))
+	}
+}
+
+// downloadsFolderScreen asks where downloads are saved.
+func (a *app) downloadsFolderScreen() error {
+	text, err := promptText("Downloads folder", a.downloadsPath(), "where downloads are saved; ~ and $HOME work")
+	if err != nil || text == "" {
+		return err
+	}
+	return a.set(FlagDownloadsPath, text)
+}
+
+// settingLabel lines up the names of the settings in a column.
+func settingLabel(name, value string) string { return fmt.Sprintf("%-18s %s", name, value) }
+
+// settingsScreen is the list of settings that can be changed from here, each
+// by choosing it with Enter or a click.
 func (a *app) settingsScreen() error {
 	// Choosing a screen that ends with errBack just returns here.
 	screen := func(f func() error) func() error {
@@ -39,16 +87,24 @@ func (a *app) settingsScreen() error {
 			return nil
 		}
 	}
+	onOff := func(on bool) string { return boolWord(on, "on", "off") }
 	rows := []setting{
-		{func() string { return "Theme: " + CurrentThemeName() }, screen(a.themeScreen)},
-		{func() string { return "Country: " + countryName(a.country()) }, screen(a.countryScreen)},
+		{func() string { return settingLabel("Theme", CurrentThemeName()) }, screen(a.themeScreen)},
+		{func() string { return settingLabel("Quality", a.quality()) }, screen(func() error { _, err := a.pickQuality(); return err })},
+		{func() string { return settingLabel("Country", countryName(a.country())) }, screen(a.countryScreen)},
+		{func() string { return settingLabel("Search results", strconv.Itoa(a.searchLimit())) }, screen(a.searchLimitScreen)},
+		{func() string { return settingLabel("Downloads folder", a.downloadsPath()) }, screen(a.downloadsFolderScreen)},
 		{
-			func() string { return "Sound bars (cava): " + boolWord(a.cava(), "on", "off") },
+			func() string { return settingLabel("Fullscreen", onOff(a.fullscreen())) },
+			func() error { return a.toggle(FlagFullscreen, func(bool) {}) },
+		},
+		{
+			func() string { return settingLabel("Sound bars (cava)", onOff(a.cava())) },
 			func() error { return a.toggle(FlagCava, showCava.Store) },
 		},
 		{
 			func() string {
-				return "VP9 video: " + boolWord(a.vp9(), "on", "off") + "  (smaller 1080p, quicker seeks; needs a GPU that decodes VP9)"
+				return settingLabel("VP9 video", onOff(a.vp9())) + "  (smaller 1080p, quicker seeks; needs a GPU that decodes VP9)"
 			},
 			func() error { return a.toggle(FlagVP9, services.PreferVP9.Store) },
 		},
