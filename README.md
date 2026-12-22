@@ -126,6 +126,7 @@ nix run github:KrishnaSSH/GopherTube
 - Start the app: `gophertube`
 - Select between Search Youtube, Search Playlists, Search Downloads, Settings, Quit. and press enter.
 - Use up down keys or j/k to move, Enter to play, Tab to load more, Esc to go back and ctrl-c to close
+- The menus and lists also take the mouse: click a row to pick it, scroll with the wheel. Every setting in the config file can be changed from Settings the same way.
 - search something and mpv opens to play selected video.
 - While a playlist plays, `<` and `>` in mpv skip between videos. In the downloads menu, picking a video from a playlist folder plays on from there.
 - The playback screen shows the video's description while you watch (`↑`/`↓`/`PgUp`/`PgDn` scroll it) and the channel's picture while you listen (needs chafa). It also takes `space` pause, `←`/`→` seek, `9`/`0` volume and `q` quit; mpv's own keys work in its window.
