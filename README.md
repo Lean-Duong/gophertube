@@ -201,7 +201,7 @@ mpv's own keys work in its window. To rebind the quality keys in mpv's `input.co
 
 ## Configuration
 
-Create `~/.config/gophertube/gophertube.toml`:
+Create `$XDG_CONFIG_HOME/gophertube/gophertube.toml` (usually `~/.config/gophertube/gophertube.toml`):
 
 ```toml
 search_limit = 30

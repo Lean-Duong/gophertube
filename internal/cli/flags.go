@@ -24,9 +24,20 @@ const (
 	FlagCountry       = "country"
 	FlagCava          = "cava"
 
-	defaultConfigPath    = "$HOME/.config/gophertube/gophertube.toml"
+	defaultConfigPath    = "$XDG_CONFIG_HOME/gophertube/gophertube.toml"
 	defaultDownloadsPath = "$HOME/Videos/GopherTube"
 )
+
+// configPath is $XDG_CONFIG_HOME/gophertube/gophertube.toml, or
+// $HOME/.config/... when XDG_CONFIG_HOME is unset or not absolute (the
+// XDG spec says relative values must be ignored).
+func configPath() string {
+	dir := os.Getenv("XDG_CONFIG_HOME")
+	if !filepath.IsAbs(dir) {
+		dir = os.ExpandEnv("$HOME/.config")
+	}
+	return filepath.Join(dir, "gophertube", "gophertube.toml")
+}
 
 var errQualityFormat = errors.New("invalid format for quality provided")
 
@@ -38,7 +49,7 @@ func Flags() []cli.Flag {
 			Name:        FlagConfig,
 			Aliases:     []string{"c"},
 			Sources:     cli.EnvVars("GOPHERTUBE_CONFIG"),
-			Value:       os.ExpandEnv(defaultConfigPath),
+			Value:       configPath(),
 			DefaultText: defaultConfigPath,
 			Destination: &confPath,
 			TakesFile:   true,
