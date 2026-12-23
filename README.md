@@ -12,10 +12,22 @@
 [![Downloads](https://img.shields.io/github/downloads/KrishnaSSH/GopherTube/total)](https://github.com/KrishnaSSH/GopherTube/releases)
 [![Stars](https://img.shields.io/github/stars/KrishnaSSH/GopherTube)](https://github.com/KrishnaSSH/GopherTube/stargazers)
 
+
 <p align="left">
   <a href="https://discord.gg/TqYvzbGJzb">
     <img src="https://img.shields.io/badge/Join%20Discord-Click%20Here-5865F2?logo=discord" />
   </a>
+</p>
+
+
+<p align="left">
+ <a href="https://www.star-history.com/krishnassh/gophertube">
+  <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=krishnassh/gophertube&type=trending&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=krishnassh/gophertube&type=trending" />
+   <img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=krishnassh/gophertube&type=trending" />
+  </picture>
+ </a>
 </p>
 
 A fast terminal YouTube client: search, watch and listen, with [mpv](https://mpv.io/) playing the video. [yt-dlp](https://github.com/yt-dlp/yt-dlp) handles downloads and is the fallback when a lookup fails.
